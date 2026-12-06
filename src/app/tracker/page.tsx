@@ -1,11 +1,5 @@
 import * as React from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { TrackerWorkspace } from "@/components/tracker/tracker-workspace";
 
 export default function TrackerPage(): React.ReactElement {
   return (
@@ -15,22 +9,12 @@ export default function TrackerPage(): React.ReactElement {
           Application Tracker
         </h1>
         <p className="text-sm text-muted-foreground">
-          Track applications across Applied, Assessment, Interviewing, Offer,
-          and Rejected stages.
+          Manage your active pipeline in Kanban or table view, inspect CV fit
+          snapshots, and review synced recruiter emails.
         </p>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Coming in Phase 4</CardTitle>
-          <CardDescription>
-            Toggleable Kanban board and data table with application detail
-            drawer and email timeline.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          This view will connect to <code>PATCH /api/jobs/[id]/status</code>.
-        </CardContent>
-      </Card>
+
+      <TrackerWorkspace />
     </div>
   );
 }

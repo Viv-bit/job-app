@@ -1,11 +1,5 @@
 import * as React from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { JobsWorkspace } from "@/components/jobs/jobs-workspace";
 
 export default function JobsPage(): React.ReactElement {
   return (
@@ -15,22 +9,12 @@ export default function JobsPage(): React.ReactElement {
           Jobs &amp; CV Fit
         </h1>
         <p className="text-sm text-muted-foreground">
-          Filter discovered roles and run cached Gemini CV-to-JD gap analysis.
+          Browse discovered roles, run cached Gemini CV gap analysis, and mark
+          applications in one click.
         </p>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Coming in Phase 3</CardTitle>
-          <CardDescription>
-            Split-pane discovery feed, JD viewer, CV rewrite recommendations,
-            and sticky Mark Applied CTA.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          This view will connect to <code>GET /api/jobs</code> and{" "}
-          <code>POST /api/jobs/[id]/evaluate</code>.
-        </CardContent>
-      </Card>
+
+      <JobsWorkspace />
     </div>
   );
 }
