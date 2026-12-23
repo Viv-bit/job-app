@@ -7,7 +7,7 @@
     },
     {
       "path": "/api/cron/sync-email",
-      "schedule": "0 * * * *"
+      "schedule": "0 8 * * *"
     }
   ]
 }
