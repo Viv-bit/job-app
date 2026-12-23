@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
   ExternalLink,
+  Languages,
   Loader2,
   MapPin,
   RefreshCw,
@@ -25,7 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { SuggestedCvEdit } from "@/server/db/schema";
 
-type FeedFilter = "all" | "high_fit" | "new" | "shortlisted";
+type FeedFilter = "cv_match" | "all" | "high_fit" | "new" | "shortlisted";
 
 interface JobEvaluationClient {
   id: string;
@@ -48,16 +50,22 @@ interface JobListItem {
   location: string;
   jobUrl: string;
   rawDescription: string;
+  originalLanguage: string | null;
+  translatedDescription: string | null;
   status: string;
   appliedAt: string | null;
   lastStatusUpdate: string;
   createdAt: string;
+  cvMatchScore: number | null;
+  matchedKeywords: string[];
   evaluation: JobEvaluationClient | null;
 }
 
 interface JobsApiResponse {
   jobs: JobListItem[];
   total: number;
+  totalBeforeCvFilter: number;
+  hasMasterCv: boolean;
 }
 
 interface EvaluateApiResponse {
@@ -65,7 +73,14 @@ interface EvaluateApiResponse {
   evaluation: JobEvaluationClient;
 }
 
+interface TranslateApiResponse {
+  cached: boolean;
+  originalLanguage: string;
+  translatedDescription: string | null;
+}
+
 const FILTER_TABS: Array<{ value: FeedFilter; label: string }> = [
+  { value: "cv_match", label: "CV Matches" },
   { value: "all", label: "All" },
   { value: "high_fit", label: "High Fit (80+)" },
   { value: "new", label: "New" },
@@ -80,10 +95,13 @@ function fitBadgeVariant(score: number): "success" | "warning" | "secondary" {
 
 export function JobsWorkspace(): React.ReactElement {
   const queryClient = useQueryClient();
-  const [filter, setFilter] = React.useState<FeedFilter>("all");
+  const [filter, setFilter] = React.useState<FeedFilter>("cv_match");
   const [search, setSearch] = React.useState("");
   const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
   const [evalNotice, setEvalNotice] = React.useState<string | null>(null);
+  const [showOriginalDescription, setShowOriginalDescription] =
+    React.useState(false);
+  const translationAttemptedRef = React.useRef<Set<string>>(new Set());
 
   const { data, isLoading, isError } = useQuery<JobsApiResponse>({
     queryKey: ["jobs", filter, search],
@@ -114,6 +132,55 @@ export function JobsWorkspace(): React.ReactElement {
 
   const selectedJob =
     jobs.find((job) => job.id === selectedJobId) ?? jobs[0] ?? null;
+
+  const translateMutation = useMutation({
+    mutationFn: async (jobId: string): Promise<{ jobId: string } & TranslateApiResponse> => {
+      const response = await fetch(`/api/jobs/${jobId}/translate`, {
+        method: "POST",
+      });
+      const payload = (await response.json()) as TranslateApiResponse & {
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Failed to translate job description.");
+      }
+      return { jobId, ...payload };
+    },
+    onSuccess: (result) => {
+      queryClient.setQueriesData<JobsApiResponse>(
+        { queryKey: ["jobs"] },
+        (previous) => {
+          if (!previous) return previous;
+          return {
+            ...previous,
+            jobs: previous.jobs.map((job) =>
+              job.id === result.jobId
+                ? {
+                    ...job,
+                    originalLanguage: result.originalLanguage,
+                    translatedDescription: result.translatedDescription,
+                  }
+                : job,
+            ),
+          };
+        },
+      );
+    },
+  });
+
+  React.useEffect(() => {
+    setShowOriginalDescription(false);
+  }, [selectedJob?.id]);
+
+  React.useEffect(() => {
+    if (!selectedJob) return;
+    if (!selectedJob.rawDescription.trim()) return;
+    if (selectedJob.originalLanguage !== null) return;
+    if (translationAttemptedRef.current.has(selectedJob.id)) return;
+
+    translationAttemptedRef.current.add(selectedJob.id);
+    translateMutation.mutate(selectedJob.id);
+  }, [selectedJob, translateMutation]);
 
   const evaluateMutation = useMutation({
     mutationFn: async (params: {
@@ -236,6 +303,44 @@ export function JobsWorkspace(): React.ReactElement {
         </div>
       </div>
 
+      {!isLoading && !isError && filter === "cv_match" && data ? (
+        data.hasMasterCv ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-zinc-50/80 px-3.5 py-2 text-xs text-muted-foreground">
+            <span>
+              Filtered using your Master CV &amp; target profile:{" "}
+              <strong className="text-foreground">
+                {data.total.toLocaleString()}
+              </strong>{" "}
+              matched{" "}
+              {data.total === 1 ? "role" : "roles"} out of{" "}
+              <strong className="text-foreground">
+                {data.totalBeforeCvFilter.toLocaleString()}
+              </strong>
+              .
+            </span>
+            <Link
+              href="/settings"
+              className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
+            >
+              Update Master CV
+            </Link>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-xs text-amber-900">
+            <span>
+              Add or upload your Master CV in Settings to automatically filter
+              this feed to relevant roles.
+            </span>
+            <Link
+              href="/settings"
+              className="font-medium text-amber-900 underline underline-offset-2 hover:opacity-80"
+            >
+              Go to Settings
+            </Link>
+          </div>
+        )
+      ) : null}
+
       {isError ? (
         <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           Unable to load jobs. Ensure <code>DATABASE_URL</code> is configured
@@ -253,9 +358,29 @@ export function JobsWorkspace(): React.ReactElement {
               </div>
             ) : jobs.length === 0 ? (
               <Card>
-                <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                  No jobs match this filter yet. Add companies and click{" "}
-                  <strong>Sync Jobs Now</strong> on the Companies page.
+                <CardContent className="space-y-3 py-10 text-center text-sm text-muted-foreground">
+                  {filter === "cv_match" &&
+                  (data?.totalBeforeCvFilter ?? 0) > 0 ? (
+                    <>
+                      <p>
+                        None of the {data?.totalBeforeCvFilter} roles matched
+                        your current Master CV keywords.
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setFilter("all")}
+                      >
+                        Show all {data?.totalBeforeCvFilter} jobs
+                      </Button>
+                    </>
+                  ) : (
+                    <p>
+                      No jobs match this filter yet. Add companies and click{" "}
+                      <strong>Sync Jobs Now</strong> on the Companies page.
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             ) : (
@@ -291,6 +416,10 @@ export function JobsWorkspace(): React.ReactElement {
                           >
                             {job.evaluation.fitScore}% fit
                           </Badge>
+                        ) : job.cvMatchScore !== null ? (
+                          <Badge variant={fitBadgeVariant(job.cvMatchScore)}>
+                            {job.cvMatchScore}% CV match
+                          </Badge>
                         ) : (
                           <Badge variant="outline">Unscored</Badge>
                         )}
@@ -308,6 +437,19 @@ export function JobsWorkspace(): React.ReactElement {
                           {job.status}
                         </Badge>
                       </div>
+
+                      {job.matchedKeywords.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-1">
+                          {job.matchedKeywords.slice(0, 4).map((keyword) => (
+                            <span
+                              key={keyword}
+                              className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600"
+                            >
+                              {keyword}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -499,10 +641,57 @@ export function JobsWorkspace(): React.ReactElement {
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <h3 className="text-sm font-semibold">Job Description</h3>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold">Job Description</h3>
+                      {translateMutation.isPending &&
+                      translateMutation.variables === selectedJob.id ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Checking language &amp; translating...
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {selectedJob.translatedDescription &&
+                    selectedJob.originalLanguage &&
+                    selectedJob.originalLanguage.toLowerCase() !== "english" ? (
+                      <div className="flex flex-col gap-2 rounded-lg border border-blue-200 bg-blue-50/80 px-3.5 py-2.5 text-xs text-blue-900 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-center gap-2">
+                          <Languages className="h-4 w-4 shrink-0 text-blue-600" />
+                          <span>
+                            {showOriginalDescription ? (
+                              <>
+                                Showing original{" "}
+                                <strong>{selectedJob.originalLanguage}</strong>{" "}
+                                job description.
+                              </>
+                            ) : (
+                              <>
+                                Automatically translated to English from{" "}
+                                <strong>{selectedJob.originalLanguage}</strong>.
+                              </>
+                            )}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowOriginalDescription((prev) => !prev)
+                          }
+                          className="shrink-0 font-medium text-blue-700 underline underline-offset-2 hover:text-blue-900 cursor-pointer"
+                        >
+                          {showOriginalDescription
+                            ? "Show English translation"
+                            : "Show original"}
+                        </button>
+                      </div>
+                    ) : null}
+
                     <div className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-700">
-                      {selectedJob.rawDescription ||
+                      {(!showOriginalDescription &&
+                        selectedJob.translatedDescription) ||
+                        selectedJob.rawDescription ||
                         "No full job description text was provided by the ATS feed. Open the original posting link above."}
                     </div>
                   </div>

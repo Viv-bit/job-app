@@ -8,7 +8,7 @@ const serverEnvSchema = z.object({
   ALLOWED_USER_EMAIL: z.string().email("ALLOWED_USER_EMAIL must be a valid email"),
   NEXT_PUBLIC_APP_URL: z.string().url().optional().default("http://localhost:3000"),
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().optional().default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().optional().default("gemini-3.5-flash-lite"),
   TAVILY_API_KEY: z.string().optional(),
   GMAIL_CLIENT_ID: z.string().optional(),
   GMAIL_CLIENT_SECRET: z.string().optional(),

@@ -2,7 +2,14 @@
 
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Loader2, Mail, RefreshCw, Save } from "lucide-react";
+import {
+  CheckCircle2,
+  Loader2,
+  Mail,
+  RefreshCw,
+  Save,
+  Upload,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +35,13 @@ interface ProfileResponse {
   };
 }
 
+interface CvUploadResponse {
+  markdown: string;
+  fileName: string;
+  charCount: number;
+  format: string;
+}
+
 function splitCommaList(value: string): string[] {
   return value
     .split(",")
@@ -49,6 +63,51 @@ export function ProfileSettings(): React.ReactElement {
   const [gmailSyncMessage, setGmailSyncMessage] = React.useState<string | null>(
     null,
   );
+  const cvFileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const cvUploadMutation = useMutation({
+    mutationFn: async (file: File): Promise<CvUploadResponse> => {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/profile/cv-upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      const payload = (await response.json()) as CvUploadResponse & {
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Failed to extract text from CV.");
+      }
+      return payload;
+    },
+    onSuccess: (result) => {
+      setMasterCvMarkdown(result.markdown);
+      setStatusMessage({
+        type: "success",
+        text: `Extracted ${result.charCount.toLocaleString()} characters from "${result.fileName}". Review below and click Save Settings to persist.`,
+      });
+    },
+    onError: (error) => {
+      setStatusMessage({
+        type: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Failed to extract text from CV.",
+      });
+    },
+  });
+
+  function handleCvFileChange(event: React.ChangeEvent<HTMLInputElement>): void {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setStatusMessage(null);
+    cvUploadMutation.mutate(file);
+    event.target.value = "";
+  }
 
   const gmailSyncMutation = useMutation({
     mutationFn: async () => {
@@ -224,13 +283,42 @@ export function ProfileSettings(): React.ReactElement {
             <div>
               <CardTitle>Master CV (Markdown)</CardTitle>
               <CardDescription>
-                Stored securely in PostgreSQL and SHA-256 hashed for cached
-                Gemini gap analysis.
+                Upload a PDF or DOCX (or edit Markdown directly). Stored
+                securely in PostgreSQL and SHA-256 hashed for cached Gemini gap
+                analysis.
               </CardDescription>
             </div>
-            <Badge variant="outline">
-              {masterCvMarkdown.trim().length.toLocaleString()} chars
-            </Badge>
+            <div className="flex items-center gap-2">
+              <input
+                ref={cvFileInputRef}
+                type="file"
+                accept=".pdf,.docx,.md,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain"
+                className="hidden"
+                onChange={handleCvFileChange}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={cvUploadMutation.isPending}
+                onClick={() => cvFileInputRef.current?.click()}
+              >
+                {cvUploadMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Extracting...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4" />
+                    Upload PDF / DOCX
+                  </>
+                )}
+              </Button>
+              <Badge variant="outline">
+                {masterCvMarkdown.trim().length.toLocaleString()} chars
+              </Badge>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">

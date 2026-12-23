@@ -11,8 +11,18 @@ import {
   type NewJob,
   type SuggestedCvEdit,
 } from "@/server/db/schema";
+import {
+  passesCvFilter,
+  scoreJobAgainstCv,
+  type CvMatchProfile,
+} from "@/server/services/jobs/cv-matcher";
 
-export type JobFeedFilter = "all" | "high_fit" | "new" | "shortlisted";
+export type JobFeedFilter =
+  | "cv_match"
+  | "all"
+  | "high_fit"
+  | "new"
+  | "shortlisted";
 
 export interface JobWithCompanyAndEvaluation {
   id: string;
@@ -25,10 +35,14 @@ export interface JobWithCompanyAndEvaluation {
   location: string;
   jobUrl: string;
   rawDescription: string;
+  originalLanguage: string | null;
+  translatedDescription: string | null;
   status: Job["status"];
   appliedAt: Date | null;
   lastStatusUpdate: Date;
   createdAt: Date;
+  cvMatchScore: number | null;
+  matchedKeywords: string[];
   evaluation: {
     id: string;
     cvHash: string;
@@ -62,8 +76,16 @@ export async function listJobsWithEvaluation(params: {
   search?: string;
   limit: number;
   offset: number;
-}): Promise<{ jobs: JobWithCompanyAndEvaluation[]; total: number }> {
+  cvProfile?: CvMatchProfile;
+}): Promise<{
+  jobs: JobWithCompanyAndEvaluation[];
+  total: number;
+  totalBeforeCvFilter: number;
+  hasMasterCv: boolean;
+}> {
   const db = getDb();
+  const hasMasterCv = Boolean(params.cvProfile?.hasContent);
+  const applyCvFilter = params.filter === "cv_match" && hasMasterCv;
 
   const latestEvalSubquery = db
     .selectDistinctOn([cvEvaluations.jobId], {
@@ -105,31 +127,33 @@ export async function listJobsWithEvaluation(params: {
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
+  const baseRowsQuery = db
+    .select({
+      job: jobs,
+      companyName: companies.name,
+      companyDomain: companies.domain,
+      companyAtsProvider: companies.atsProvider,
+      evalId: latestEvalSubquery.id,
+      evalCvHash: latestEvalSubquery.cvHash,
+      evalFitScore: latestEvalSubquery.fitScore,
+      evalMissingKeywords: latestEvalSubquery.missingKeywordsJson,
+      evalStrengths: latestEvalSubquery.strengthsJson,
+      evalSuggestedEdits: latestEvalSubquery.suggestedEditsJson,
+      evalCreatedAt: latestEvalSubquery.createdAt,
+    })
+    .from(jobs)
+    .innerJoin(companies, eq(jobs.companyId, companies.id))
+    .leftJoin(latestEvalSubquery, eq(latestEvalSubquery.jobId, jobs.id))
+    .where(whereClause)
+    .orderBy(
+      desc(sql`coalesce(${latestEvalSubquery.fitScore}, -1)`),
+      desc(jobs.createdAt),
+    );
+
   const [rows, countRows] = await Promise.all([
-    db
-      .select({
-        job: jobs,
-        companyName: companies.name,
-        companyDomain: companies.domain,
-        companyAtsProvider: companies.atsProvider,
-        evalId: latestEvalSubquery.id,
-        evalCvHash: latestEvalSubquery.cvHash,
-        evalFitScore: latestEvalSubquery.fitScore,
-        evalMissingKeywords: latestEvalSubquery.missingKeywordsJson,
-        evalStrengths: latestEvalSubquery.strengthsJson,
-        evalSuggestedEdits: latestEvalSubquery.suggestedEditsJson,
-        evalCreatedAt: latestEvalSubquery.createdAt,
-      })
-      .from(jobs)
-      .innerJoin(companies, eq(jobs.companyId, companies.id))
-      .leftJoin(latestEvalSubquery, eq(latestEvalSubquery.jobId, jobs.id))
-      .where(whereClause)
-      .orderBy(
-        desc(sql`coalesce(${latestEvalSubquery.fitScore}, -1)`),
-        desc(jobs.createdAt),
-      )
-      .limit(params.limit)
-      .offset(params.offset),
+    applyCvFilter
+      ? baseRowsQuery
+      : baseRowsQuery.limit(params.limit).offset(params.offset),
     db
       .select({
         total: sql<number>`count(*)::int`,
@@ -140,41 +164,94 @@ export async function listJobsWithEvaluation(params: {
       .where(whereClause),
   ]);
 
-  const mapped: JobWithCompanyAndEvaluation[] = rows.map((row) => ({
-    id: row.job.id,
-    companyId: row.job.companyId,
-    companyName: row.companyName,
-    companyDomain: row.companyDomain,
-    companyAtsProvider: row.companyAtsProvider,
-    externalJobId: row.job.externalJobId,
-    title: row.job.title,
-    location: row.job.location,
-    jobUrl: row.job.jobUrl,
-    rawDescription: row.job.rawDescription,
-    status: row.job.status,
-    appliedAt: row.job.appliedAt,
-    lastStatusUpdate: row.job.lastStatusUpdate,
-    createdAt: row.job.createdAt,
-    evaluation:
-      row.evalId !== null &&
-      row.evalCvHash !== null &&
-      row.evalFitScore !== null &&
-      row.evalCreatedAt !== null
-        ? {
-            id: row.evalId,
-            cvHash: row.evalCvHash,
-            fitScore: row.evalFitScore,
-            missingKeywords: row.evalMissingKeywords ?? [],
-            strengths: row.evalStrengths ?? [],
-            suggestedEdits: row.evalSuggestedEdits ?? [],
-            createdAt: row.evalCreatedAt,
-          }
-        : null,
-  }));
+  const totalBeforeCvFilter = countRows[0]?.total ?? 0;
+
+  const mapped: JobWithCompanyAndEvaluation[] = rows.map((row) => {
+    const cvMatch =
+      params.cvProfile && hasMasterCv
+        ? scoreJobAgainstCv(
+            {
+              title: row.job.title,
+              location: row.job.location,
+              rawDescription: row.job.rawDescription,
+              translatedDescription: row.job.translatedDescription,
+            },
+            params.cvProfile,
+          )
+        : null;
+
+    return {
+      id: row.job.id,
+      companyId: row.job.companyId,
+      companyName: row.companyName,
+      companyDomain: row.companyDomain,
+      companyAtsProvider: row.companyAtsProvider,
+      externalJobId: row.job.externalJobId,
+      title: row.job.title,
+      location: row.job.location,
+      jobUrl: row.job.jobUrl,
+      rawDescription: row.job.rawDescription,
+      originalLanguage: row.job.originalLanguage,
+      translatedDescription: row.job.translatedDescription,
+      status: row.job.status,
+      appliedAt: row.job.appliedAt,
+      lastStatusUpdate: row.job.lastStatusUpdate,
+      createdAt: row.job.createdAt,
+      cvMatchScore: cvMatch ? cvMatch.score : null,
+      matchedKeywords: cvMatch ? cvMatch.matchedKeywords : [],
+      evaluation:
+        row.evalId !== null &&
+        row.evalCvHash !== null &&
+        row.evalFitScore !== null &&
+        row.evalCreatedAt !== null
+          ? {
+              id: row.evalId,
+              cvHash: row.evalCvHash,
+              fitScore: row.evalFitScore,
+              missingKeywords: row.evalMissingKeywords ?? [],
+              strengths: row.evalStrengths ?? [],
+              suggestedEdits: row.evalSuggestedEdits ?? [],
+              createdAt: row.evalCreatedAt,
+            }
+          : null,
+    };
+  });
+
+  if (applyCvFilter) {
+    const filtered = mapped
+      .filter((job) =>
+        passesCvFilter({
+          cvMatchScore: job.cvMatchScore ?? 0,
+          hasDescription: Boolean(
+            (job.translatedDescription ?? job.rawDescription).trim(),
+          ),
+          geminiFitScore: job.evaluation?.fitScore ?? null,
+        }),
+      )
+      .sort((a, b) => {
+        const evalDiff =
+          (b.evaluation?.fitScore ?? -1) - (a.evaluation?.fitScore ?? -1);
+        if (evalDiff !== 0) return evalDiff;
+
+        const cvDiff = (b.cvMatchScore ?? 0) - (a.cvMatchScore ?? 0);
+        if (cvDiff !== 0) return cvDiff;
+
+        return b.createdAt.getTime() - a.createdAt.getTime();
+      });
+
+    return {
+      jobs: filtered.slice(params.offset, params.offset + params.limit),
+      total: filtered.length,
+      totalBeforeCvFilter,
+      hasMasterCv,
+    };
+  }
 
   return {
     jobs: mapped,
-    total: countRows[0]?.total ?? 0,
+    total: totalBeforeCvFilter,
+    totalBeforeCvFilter,
+    hasMasterCv,
   };
 }
 
@@ -362,10 +439,14 @@ export async function listTrackedApplications(): Promise<TrackedApplication[]> {
     location: row.job.location,
     jobUrl: row.job.jobUrl,
     rawDescription: row.job.rawDescription,
+    originalLanguage: row.job.originalLanguage,
+    translatedDescription: row.job.translatedDescription,
     status: row.job.status,
     appliedAt: row.job.appliedAt,
     lastStatusUpdate: row.job.lastStatusUpdate,
     createdAt: row.job.createdAt,
+    cvMatchScore: null,
+    matchedKeywords: [],
     evaluation:
       row.evalId !== null &&
       row.evalCvHash !== null &&
@@ -383,6 +464,24 @@ export async function listTrackedApplications(): Promise<TrackedApplication[]> {
         : null,
     emailEvents: eventsByJobId.get(row.job.id) ?? [],
   }));
+}
+
+export async function updateJobTranslation(params: {
+  jobId: string;
+  originalLanguage: string;
+  translatedDescription: string | null;
+}): Promise<Job | null> {
+  const db = getDb();
+  const [updated] = await db
+    .update(jobs)
+    .set({
+      originalLanguage: params.originalLanguage,
+      translatedDescription: params.translatedDescription,
+    })
+    .where(eq(jobs.id, params.jobId))
+    .returning();
+
+  return updated ?? null;
 }
 
 export async function getDashboardMetrics(): Promise<DashboardMetrics> {

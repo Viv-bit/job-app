@@ -68,7 +68,7 @@ export async function classifyRecruiterEmail(params: {
     throw new Error("GEMINI_API_KEY is not configured.");
   }
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const ai = new GoogleGenAI({ apiKey });
 
   const prompt = [

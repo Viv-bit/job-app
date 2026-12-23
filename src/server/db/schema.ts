@@ -96,6 +96,8 @@ export const jobs = pgTable(
     location: text("location").notNull().default(""),
     jobUrl: text("job_url").notNull().unique(),
     rawDescription: text("raw_description").notNull().default(""),
+    originalLanguage: text("original_language"),
+    translatedDescription: text("translated_description"),
     status: jobStatusEnum("status").notNull().default("new"),
     appliedAt: timestamp("applied_at", { withTimezone: true }),
     lastStatusUpdate: timestamp("last_status_update", { withTimezone: true })

@@ -8,6 +8,13 @@
       "when": 1796569334538,
       "tag": "0000_careless_green_goblin",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797971031475,
+      "tag": "0001_acoustic_the_hood",
+      "breakpoints": true
     }
   ]
 }

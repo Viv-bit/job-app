@@ -76,7 +76,8 @@ export async function POST(
       jobId: jobRecord.job.id,
       companyName: jobRecord.companyName,
       jobTitle: jobRecord.job.title,
-      jobDescription: jobRecord.job.rawDescription,
+      jobDescription:
+        jobRecord.job.translatedDescription ?? jobRecord.job.rawDescription,
       masterCvMarkdown: profile.masterCvMarkdown,
       forceRefresh: parsedBody.data.forceRefresh,
     });
