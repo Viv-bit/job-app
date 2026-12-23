@@ -11,10 +11,15 @@ function isPublicPath(pathname: string): boolean {
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
-  const allowedEmail = process.env.ALLOWED_USER_EMAIL?.trim().toLowerCase();
+  const allowedEmails = (process.env.ALLOWED_USER_EMAIL ?? "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
   const sessionEmail = req.auth?.user?.email?.trim().toLowerCase();
   const isAuthorized = Boolean(
-    allowedEmail && sessionEmail && sessionEmail === allowedEmail,
+    allowedEmails.length > 0 &&
+      sessionEmail &&
+      allowedEmails.includes(sessionEmail),
   );
 
   if (pathname === "/login" && isAuthorized) {

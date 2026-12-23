@@ -5,7 +5,22 @@ const serverEnvSchema = z.object({
   AUTH_SECRET: z.string().min(1, "AUTH_SECRET is required"),
   AUTH_GOOGLE_ID: z.string().min(1, "AUTH_GOOGLE_ID is required"),
   AUTH_GOOGLE_SECRET: z.string().min(1, "AUTH_GOOGLE_SECRET is required"),
-  ALLOWED_USER_EMAIL: z.string().email("ALLOWED_USER_EMAIL must be a valid email"),
+  ALLOWED_USER_EMAIL: z
+    .string()
+    .min(1, "ALLOWED_USER_EMAIL must contain at least one valid email")
+    .refine(
+      (value) => {
+        const emails = value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+        return (
+          emails.length > 0 &&
+          emails.every((item) => z.string().email().safeParse(item).success)
+        );
+      },
+      "ALLOWED_USER_EMAIL must be one or more comma-separated valid emails",
+    ),
   NEXT_PUBLIC_APP_URL: z.string().url().optional().default("http://localhost:3000"),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().optional().default("gemini-3.5-flash-lite"),
@@ -41,10 +56,37 @@ export function getServerEnv(): ServerEnv {
   return cachedEnv;
 }
 
-export function getAllowedUserEmail(): string {
-  const email = process.env.ALLOWED_USER_EMAIL?.trim().toLowerCase();
-  if (!email) {
+export function getAllowedUserEmails(): string[] {
+  const raw = process.env.ALLOWED_USER_EMAIL ?? "";
+  const emails = raw
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (emails.length === 0) {
     throw new Error("ALLOWED_USER_EMAIL environment variable is not configured.");
   }
-  return email;
+
+  return Array.from(new Set(emails));
+}
+
+export function getAllowedUserEmail(): string {
+  const [primary] = getAllowedUserEmails();
+  if (!primary) {
+    throw new Error("ALLOWED_USER_EMAIL environment variable is not configured.");
+  }
+  return primary;
+}
+
+export function isEmailAllowed(email: string | null | undefined): boolean {
+  if (!email) {
+    return false;
+  }
+
+  try {
+    const normalized = email.trim().toLowerCase();
+    return getAllowedUserEmails().includes(normalized);
+  } catch {
+    return false;
+  }
 }

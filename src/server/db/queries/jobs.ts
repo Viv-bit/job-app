@@ -77,6 +77,7 @@ export async function listJobsWithEvaluation(params: {
   limit: number;
   offset: number;
   cvProfile?: CvMatchProfile;
+  cvHash?: string | null;
 }): Promise<{
   jobs: JobWithCompanyAndEvaluation[];
   total: number;
@@ -86,6 +87,9 @@ export async function listJobsWithEvaluation(params: {
   const db = getDb();
   const hasMasterCv = Boolean(params.cvProfile?.hasContent);
   const applyCvFilter = params.filter === "cv_match" && hasMasterCv;
+  const evalScopeCondition = params.cvHash
+    ? eq(cvEvaluations.cvHash, params.cvHash)
+    : sql`false`;
 
   const latestEvalSubquery = db
     .selectDistinctOn([cvEvaluations.jobId], {
@@ -99,6 +103,7 @@ export async function listJobsWithEvaluation(params: {
       createdAt: cvEvaluations.createdAt,
     })
     .from(cvEvaluations)
+    .where(evalScopeCondition)
     .orderBy(cvEvaluations.jobId, desc(cvEvaluations.createdAt))
     .as("latest_eval");
 
@@ -373,8 +378,13 @@ export async function updateJobStatus(
   return updated ?? null;
 }
 
-export async function listTrackedApplications(): Promise<TrackedApplication[]> {
+export async function listTrackedApplications(
+  cvHash?: string | null,
+): Promise<TrackedApplication[]> {
   const db = getDb();
+  const evalScopeCondition = cvHash
+    ? eq(cvEvaluations.cvHash, cvHash)
+    : sql`false`;
 
   const latestEvalSubquery = db
     .selectDistinctOn([cvEvaluations.jobId], {
@@ -388,6 +398,7 @@ export async function listTrackedApplications(): Promise<TrackedApplication[]> {
       createdAt: cvEvaluations.createdAt,
     })
     .from(cvEvaluations)
+    .where(evalScopeCondition)
     .orderBy(cvEvaluations.jobId, desc(cvEvaluations.createdAt))
     .as("latest_eval");
 
@@ -484,8 +495,13 @@ export async function updateJobTranslation(params: {
   return updated ?? null;
 }
 
-export async function getDashboardMetrics(): Promise<DashboardMetrics> {
+export async function getDashboardMetrics(
+  cvHash?: string | null,
+): Promise<DashboardMetrics> {
   const db = getDb();
+  const evalScopeCondition = cvHash
+    ? eq(cvEvaluations.cvHash, cvHash)
+    : sql`false`;
 
   const latestEvalSubquery = db
     .selectDistinctOn([cvEvaluations.jobId], {
@@ -493,6 +509,7 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
       fitScore: cvEvaluations.fitScore,
     })
     .from(cvEvaluations)
+    .where(evalScopeCondition)
     .orderBy(cvEvaluations.jobId, desc(cvEvaluations.createdAt))
     .as("latest_eval");
 

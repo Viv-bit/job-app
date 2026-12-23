@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getAllowedUserEmail } from "@/server/lib/env";
+import { getAllowedUserEmails } from "@/server/lib/env";
 
 export type AuthorizedUserResult =
   | { ok: true; email: string }
@@ -11,9 +11,9 @@ export async function requireAuthorizedUser(): Promise<AuthorizedUserResult> {
   const session = await auth();
   const email = session?.user?.email?.trim().toLowerCase();
 
-  let allowedEmail: string;
+  let allowedEmails: string[];
   try {
-    allowedEmail = getAllowedUserEmail();
+    allowedEmails = getAllowedUserEmails();
   } catch {
     return {
       ok: false,
@@ -24,7 +24,7 @@ export async function requireAuthorizedUser(): Promise<AuthorizedUserResult> {
     };
   }
 
-  if (!email || email !== allowedEmail) {
+  if (!email || !allowedEmails.includes(email)) {
     return {
       ok: false,
       response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),

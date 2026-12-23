@@ -6,6 +6,7 @@ import {
 } from "@/server/db/queries/jobs";
 import { getOrCreateUserProfile } from "@/server/db/queries/profile";
 import { requireAuthorizedUser } from "@/server/lib/auth-guard";
+import { hashMasterCv } from "@/server/services/ai/cv-evaluator";
 import { buildCvMatchProfile } from "@/server/services/jobs/cv-matcher";
 
 const jobsQuerySchema = z.object({
@@ -44,6 +45,9 @@ export async function GET(request: Request): Promise<NextResponse> {
       profile.masterCvMarkdown,
       profile.targetRolesJson,
     );
+    const cvHash = profile.masterCvMarkdown.trim()
+      ? hashMasterCv(profile.masterCvMarkdown)
+      : null;
 
     const result = await listJobsWithEvaluation({
       filter: parsed.data.filter as JobFeedFilter,
@@ -51,6 +55,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       limit: parsed.data.limit,
       offset: parsed.data.offset,
       cvProfile,
+      cvHash,
     });
 
     return NextResponse.json(result);

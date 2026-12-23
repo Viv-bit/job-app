@@ -1,17 +1,9 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
-import { getAllowedUserEmail } from "@/server/lib/env";
+import { isEmailAllowed } from "@/server/lib/env";
 
 function isAllowedEmail(email: string | null | undefined): boolean {
-  if (!email) {
-    return false;
-  }
-
-  try {
-    return email.trim().toLowerCase() === getAllowedUserEmail();
-  } catch {
-    return false;
-  }
+  return isEmailAllowed(email);
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
