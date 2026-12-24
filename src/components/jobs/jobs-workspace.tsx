@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   ExternalLink,
+  FileEdit,
   Languages,
   Loader2,
   MapPin,
@@ -14,6 +15,7 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
+import { TailorCvModal } from "@/components/jobs/tailor-cv-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -100,6 +102,10 @@ export function JobsWorkspace(): React.ReactElement {
   const [search, setSearch] = React.useState("");
   const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
   const [mobileShowDetail, setMobileShowDetail] = React.useState(false);
+  const [tailorModalOpen, setTailorModalOpen] = React.useState(false);
+  const [tailoredDrafts, setTailoredDrafts] = React.useState<
+    Record<string, { latex: string; summary: string[] }>
+  >({});
   const [evalNotice, setEvalNotice] = React.useState<string | null>(null);
   const [showOriginalDescription, setShowOriginalDescription] =
     React.useState(false);
@@ -554,6 +560,16 @@ export function JobsWorkspace(): React.ReactElement {
                       <Button
                         type="button"
                         size="sm"
+                        variant="outline"
+                        onClick={() => setTailorModalOpen(true)}
+                      >
+                        <FileEdit className="h-4 w-4" />
+                        Tailor CV (LaTeX)
+                      </Button>
+
+                      <Button
+                        type="button"
+                        size="sm"
                         disabled={
                           selectedJob.status === "applied" ||
                           markAppliedMutation.isPending
@@ -583,17 +599,28 @@ export function JobsWorkspace(): React.ReactElement {
                 <CardContent className="flex-1 space-y-6 overflow-y-auto pt-6">
                   {selectedJob.evaluation ? (
                     <div className="space-y-4 rounded-xl border bg-zinc-50/70 p-4">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-sm font-semibold">
                           AI CV Gap Analysis
                         </h3>
-                        <Badge
-                          variant={fitBadgeVariant(
-                            selectedJob.evaluation.fitScore,
-                          )}
-                        >
-                          Fit Score: {selectedJob.evaluation.fitScore} / 100
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant={fitBadgeVariant(
+                              selectedJob.evaluation.fitScore,
+                            )}
+                          >
+                            Fit Score: {selectedJob.evaluation.fitScore} / 100
+                          </Badge>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setTailorModalOpen(true)}
+                          >
+                            <FileEdit className="h-3.5 w-3.5" />
+                            Edit &amp; Export CV
+                          </Button>
+                        </div>
                       </div>
 
                       {selectedJob.evaluation.missingKeywords.length > 0 ? (
@@ -727,6 +754,20 @@ export function JobsWorkspace(): React.ReactElement {
           </div>
         </div>
       )}
+      {tailorModalOpen && selectedJob ? (
+        <TailorCvModal
+          job={selectedJob}
+          initialLatex={tailoredDrafts[selectedJob.id]?.latex}
+          initialSummary={tailoredDrafts[selectedJob.id]?.summary}
+          onSaveDraft={(jobId, latex, summary) =>
+            setTailoredDrafts((prev) => ({
+              ...prev,
+              [jobId]: { latex, summary },
+            }))
+          }
+          onClose={() => setTailorModalOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
