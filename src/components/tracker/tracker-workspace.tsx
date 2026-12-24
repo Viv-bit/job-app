@@ -104,7 +104,7 @@ export function TrackerWorkspace(): React.ReactElement {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           {applications.length} tracked{" "}
           {applications.length === 1 ? "application" : "applications"}
@@ -162,7 +162,7 @@ export function TrackerWorkspace(): React.ReactElement {
             return (
               <div
                 key={col.stage}
-                className="flex min-h-[24rem] flex-col rounded-xl border bg-zinc-50/70 p-3"
+                className="flex min-h-0 flex-col rounded-xl border bg-zinc-50/70 p-3 lg:min-h-[24rem]"
               >
                 <div className="mb-3 flex items-center justify-between px-1">
                   <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -172,6 +172,11 @@ export function TrackerWorkspace(): React.ReactElement {
                 </div>
 
                 <div className="space-y-2.5">
+                  {colItems.length === 0 ? (
+                    <p className="px-1 py-2 text-xs text-muted-foreground">
+                      No roles
+                    </p>
+                  ) : null}
                   {colItems.map((app) => (
                     <button
                       key={app.id}

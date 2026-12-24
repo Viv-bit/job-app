@@ -112,8 +112,8 @@ export function CompaniesTable(): React.ReactElement {
             </CardDescription>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-56">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative w-full sm:w-56">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 value={search}
@@ -126,6 +126,7 @@ export function CompaniesTable(): React.ReactElement {
               type="button"
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto"
               disabled={syncMutation.isPending}
               onClick={() => {
                 setSyncMessage(null);
@@ -173,79 +174,134 @@ export function CompaniesTable(): React.ReactElement {
               : "No companies match your filter."}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b text-xs text-muted-foreground">
-                  <th className="pb-2.5 pr-4 font-medium">Company</th>
-                  <th className="pb-2.5 pr-4 font-medium">Domain</th>
-                  <th className="pb-2.5 pr-4 font-medium">ATS Provider</th>
-                  <th className="pb-2.5 pr-4 font-medium">Source</th>
-                  <th className="pb-2.5 pr-4 font-medium text-right">
-                    Active Roles
-                  </th>
-                  <th className="pb-2.5 pr-4 font-medium">Last Scraped</th>
-                  <th className="pb-2.5 font-medium text-right">Careers</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.map((company) => (
-                  <tr key={company.id} className="hover:bg-muted/40">
-                    <td className="py-3 pr-4 font-medium">{company.name}</td>
-                    <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">
-                      {company.domain}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <Badge
-                        variant={
-                          company.atsProvider === "unknown"
-                            ? "secondary"
-                            : company.atsProvider === "web_search"
-                              ? "warning"
-                              : "success"
-                        }
-                      >
-                        {ATS_LABELS[company.atsProvider]}
-                      </Badge>
-                      {company.atsBoardToken ? (
-                        <span className="ml-2 font-mono text-xs text-muted-foreground">
-                          {company.atsBoardToken}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <Badge variant="outline">
-                        {company.source === "uploaded"
-                          ? "Uploaded"
-                          : "AI Discovered"}
-                      </Badge>
-                    </td>
-                    <td className="py-3 pr-4 text-right font-medium">
-                      {company.activeRoleCount}
-                    </td>
-                    <td className="py-3 pr-4 text-xs text-muted-foreground">
+          <>
+            {/* Mobile card list */}
+            <div className="space-y-3 md:hidden">
+              {filtered.map((company) => (
+                <div
+                  key={company.id}
+                  className="rounded-lg border bg-card p-3.5 text-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{company.name}</p>
+                      <p className="truncate font-mono text-xs text-muted-foreground">
+                        {company.domain}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        company.atsProvider === "unknown"
+                          ? "secondary"
+                          : company.atsProvider === "web_search"
+                            ? "warning"
+                            : "success"
+                      }
+                      className="shrink-0"
+                    >
+                      {ATS_LABELS[company.atsProvider]}
+                    </Badge>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>
+                      <strong className="text-foreground">
+                        {company.activeRoleCount}
+                      </strong>{" "}
+                      {company.activeRoleCount === 1 ? "role" : "roles"} •{" "}
                       {formatDateTime(company.lastScrapedAt)}
-                    </td>
-                    <td className="py-3 text-right">
-                      {company.careersUrl ? (
-                        <a
-                          href={company.careersUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                        >
-                          Open
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </td>
+                    </span>
+                    {company.careersUrl ? (
+                      <a
+                        href={company.careersUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                      >
+                        Careers
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b text-xs text-muted-foreground">
+                    <th className="pb-2.5 pr-4 font-medium">Company</th>
+                    <th className="pb-2.5 pr-4 font-medium">Domain</th>
+                    <th className="pb-2.5 pr-4 font-medium">ATS Provider</th>
+                    <th className="pb-2.5 pr-4 font-medium">Source</th>
+                    <th className="pb-2.5 pr-4 font-medium text-right">
+                      Active Roles
+                    </th>
+                    <th className="pb-2.5 pr-4 font-medium">Last Scraped</th>
+                    <th className="pb-2.5 font-medium text-right">Careers</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y">
+                  {filtered.map((company) => (
+                    <tr key={company.id} className="hover:bg-muted/40">
+                      <td className="py-3 pr-4 font-medium">{company.name}</td>
+                      <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">
+                        {company.domain}
+                      </td>
+                      <td className="py-3 pr-4">
+                        <Badge
+                          variant={
+                            company.atsProvider === "unknown"
+                              ? "secondary"
+                              : company.atsProvider === "web_search"
+                                ? "warning"
+                                : "success"
+                          }
+                        >
+                          {ATS_LABELS[company.atsProvider]}
+                        </Badge>
+                        {company.atsBoardToken ? (
+                          <span className="ml-2 font-mono text-xs text-muted-foreground">
+                            {company.atsBoardToken}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="py-3 pr-4">
+                        <Badge variant="outline">
+                          {company.source === "uploaded"
+                            ? "Uploaded"
+                            : "AI Discovered"}
+                        </Badge>
+                      </td>
+                      <td className="py-3 pr-4 text-right font-medium">
+                        {company.activeRoleCount}
+                      </td>
+                      <td className="py-3 pr-4 text-xs text-muted-foreground">
+                        {formatDateTime(company.lastScrapedAt)}
+                      </td>
+                      <td className="py-3 text-right">
+                        {company.careersUrl ? (
+                          <a
+                            href={company.careersUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          >
+                            Open
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </CardContent>
     </Card>

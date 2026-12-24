@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowLeft,
   CheckCircle2,
   ExternalLink,
   Languages,
@@ -98,6 +99,7 @@ export function JobsWorkspace(): React.ReactElement {
   const [filter, setFilter] = React.useState<FeedFilter>("cv_match");
   const [search, setSearch] = React.useState("");
   const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
+  const [mobileShowDetail, setMobileShowDetail] = React.useState(false);
   const [evalNotice, setEvalNotice] = React.useState<string | null>(null);
   const [showOriginalDescription, setShowOriginalDescription] =
     React.useState(false);
@@ -349,7 +351,12 @@ export function JobsWorkspace(): React.ReactElement {
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Left Pane: Discovery Feed */}
-          <div className="space-y-2.5 lg:col-span-5">
+          <div
+            className={cn(
+              "space-y-2.5 lg:col-span-5",
+              mobileShowDetail ? "hidden lg:block" : "block",
+            )}
+          >
             {isLoading ? (
               <div className="space-y-2.5">
                 <Skeleton className="h-24 w-full" />
@@ -384,7 +391,7 @@ export function JobsWorkspace(): React.ReactElement {
                 </CardContent>
               </Card>
             ) : (
-              <div className="max-h-[75vh] space-y-2 overflow-y-auto pr-1">
+              <div className="space-y-2 lg:max-h-[75vh] lg:overflow-y-auto lg:pr-1">
                 {jobs.map((job) => {
                   const isSelected = job.id === selectedJob?.id;
                   return (
@@ -393,6 +400,7 @@ export function JobsWorkspace(): React.ReactElement {
                       type="button"
                       onClick={() => {
                         setSelectedJobId(job.id);
+                        setMobileShowDetail(true);
                         setEvalNotice(null);
                       }}
                       className={cn(
@@ -458,7 +466,25 @@ export function JobsWorkspace(): React.ReactElement {
           </div>
 
           {/* Right Pane: JD + Split CV Gap Analysis */}
-          <div className="lg:col-span-7">
+          <div
+            className={cn(
+              "lg:col-span-7",
+              mobileShowDetail ? "block" : "hidden lg:block",
+            )}
+          >
+            {mobileShowDetail ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setMobileShowDetail(false)}
+                className="mb-3 -ml-2 lg:hidden"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to jobs
+              </Button>
+            ) : null}
+
             {!selectedJob ? (
               <Card>
                 <CardContent className="py-16 text-center text-sm text-muted-foreground">
@@ -467,7 +493,7 @@ export function JobsWorkspace(): React.ReactElement {
                 </CardContent>
               </Card>
             ) : (
-              <Card className="flex max-h-[75vh] flex-col overflow-hidden">
+              <Card className="flex flex-col overflow-hidden lg:max-h-[75vh]">
                 <CardHeader className="border-b bg-background">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>

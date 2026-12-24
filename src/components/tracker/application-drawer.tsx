@@ -77,11 +77,17 @@ export function ApplicationDrawer({
   if (!application) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/30">
-      <div className="flex h-full w-full max-w-xl flex-col bg-background shadow-xl">
-        <div className="flex items-start justify-between border-b p-5">
-          <div className="min-w-0 pr-4">
-            <h2 className="truncate text-lg font-semibold">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/30"
+      onClick={onClose}
+    >
+      <div
+        className="flex h-full w-full max-w-xl flex-col bg-background shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between border-b p-4 sm:p-5">
+          <div className="min-w-0 pr-3 sm:pr-4">
+            <h2 className="break-words text-base font-semibold sm:text-lg">
               {application.title}
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -110,12 +116,13 @@ export function ApplicationDrawer({
             size="icon"
             onClick={onClose}
             aria-label="Close drawer"
+            className="shrink-0"
           >
             <X className="h-4 w-4" />
           </Button>
         </div>
 
-        <div className="flex-1 space-y-6 overflow-y-auto p-5">
+        <div className="flex-1 space-y-6 overflow-y-auto p-4 sm:p-5">
           <div className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground">
               Pipeline Stage

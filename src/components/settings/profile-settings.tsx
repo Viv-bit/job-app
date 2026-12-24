@@ -288,7 +288,7 @@ export function ProfileSettings(): React.ReactElement {
                 analysis.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 ref={cvFileInputRef}
                 type="file"
@@ -350,7 +350,11 @@ export function ProfileSettings(): React.ReactElement {
               </span>
             )}
 
-            <Button type="submit" disabled={saveMutation.isPending}>
+            <Button
+              type="submit"
+              className="w-full sm:w-auto"
+              disabled={saveMutation.isPending}
+            >
               {saveMutation.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -369,7 +373,7 @@ export function ProfileSettings(): React.ReactElement {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Gmail Read-Only Sync</CardTitle>
               <CardDescription>
@@ -379,6 +383,7 @@ export function ProfileSettings(): React.ReactElement {
             </div>
             <Badge
               variant={data?.profile.gmailConnected ? "success" : "secondary"}
+              className="w-fit shrink-0"
             >
               {data?.profile.gmailConnected ? "Connected" : "Not Connected"}
             </Badge>
